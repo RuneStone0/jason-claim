@@ -8,7 +8,7 @@
   "as_of": "2026-12-01",
   "day_of": 71,
   "total_days": 1095,
-  "generated_at": "2026-12-01T16:34:42Z",
+  "generated_at": "2026-12-01T21:16:22Z",
   "baselines": {
    "QQQ": 741.47,
    "BTC": 81169.04,
@@ -27,17 +27,17 @@
  "standing": "both ahead of BTC",
  "scoreboard": {
   "btc": {
-   "price": 60623.0,
-   "ret_pct": -25.31
+   "price": 60271.0,
+   "ret_pct": -25.75
   },
   "qqq": {
    "price": 658.15,
    "ret_pct": -11.24,
-   "behind_btc_pct": 14.08
+   "behind_btc_pct": 14.51
   },
   "ai": {
    "ret_pct": -15.69,
-   "behind_btc_pct": 9.62,
+   "behind_btc_pct": 10.05,
    "basket": [
     "NVDA",
     "MSFT",
@@ -64,7 +64,7 @@
   "mags": {
    "price": 67.56,
    "ret_pct": -7.41,
-   "behind_btc_pct": 17.9
+   "behind_btc_pct": 18.33
   }
  },
  "bets": {
@@ -105,7 +105,7 @@
     "kind": "ath",
     "resolves": "2027-09-21",
     "status": "open",
-    "note": "BTC 51.9% below $126,080 · 294 days left",
+    "note": "BTC 52.2% below $126,080 · 294 days left",
     "leg": null
    },
    {
@@ -128,9 +128,9 @@
  },
  "record_high": {
   "ath": 126080.0,
-  "btc": 60623.0,
-  "below_pct": 51.92,
-  "below_usd": 65457.0,
+  "btc": 60271.0,
+  "below_pct": 52.2,
+  "below_usd": 65809.0,
   "peak_since": {
    "date": "2026-09-23",
    "high": 87274.4
@@ -139,8 +139,8 @@
  },
  "test_57k": {
   "threshold": 57000.0,
-  "btc": 60623.0,
-  "above_pct": 6.4,
+  "btc": 60271.0,
+  "above_pct": 5.7,
   "days_left": 330
  },
  "cpi": {
