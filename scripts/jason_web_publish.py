@@ -16,6 +16,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import jason_claim_monitor as jm   # noqa: E402
@@ -115,25 +116,41 @@ def _chart(snap, btc_series, today_d):
                if d >= jm.TWEET_DATE and s in jm.BASE}
         if ser:
             per_sym[s] = {d: px / jm.BASE[s] for d, px in ser.items()}
-    dates = {d for d in btc_series if d >= jm.TWEET_DATE}
-    dates |= set(qqq_series)
-    trading = set()          # dates any basket name actually reported: keeps AI on trading days
+    # Session dates only. BTC prints 7 days a week while the equity legs only close on a trading
+    # session, so a union axis drew orange points on weekends and holidays where QQQ/AI had nulls
+    # and, whenever the equity feed lagged a session, let the orange line run to the right-hand
+    # edge on its own (2026-12-01: BTC 71 points to 11/30, QQQ/AI 48 points to 11/25, and the page
+    # read as though bitcoin were "further ahead"). Compare the legs on the closes they share.
+    trading = set()
     for ser in per_sym.values():
-        dates |= set(ser)
         trading |= set(ser)
-    dates = sorted(dates)
+    trading |= set(qqq_series)
+    btc_dates = {d for d in btc_series if d >= jm.TWEET_DATE}
+    dates = sorted(d for d in trading if d in btc_dates)
+    if not dates:            # one leg has no data at all: keep a union so a line still renders
+        dates = sorted(trading | btc_dates)
+    if not dates:
+        return {"dates": [], "btc": [], "qqq": [], "ai": []}
     btc, qqq, ai = [], [], []
-    last = {}
+    last, last_btc, last_qqq = {}, None, None
     for d in dates:
         b = btc_series.get(d)
+        if b is None:
+            b = last_btc          # interior gap only: carry the last print, never invent one
+        else:
+            last_btc = b
         btc.append(None if b is None else round((b / jm.BASE_BTC - 1.0) * 100.0, 3))
         q = qqq_series.get(d)
+        if q is None:
+            q = last_qqq
+        else:
+            last_qqq = q
         qqq.append(None if q is None else round((q / jm.BASE[jm.QQQ] - 1.0) * 100.0, 3))
         for s, ser in per_sym.items():
             if d in ser:
                 last[s] = ser[d]
         parts = dict(last)
-        if d in trading and parts and len(parts) == len(jm.AI_BASKET):
+        if parts and len(parts) == len(jm.AI_BASKET):
             acc = 1.0
             for f in parts.values():
                 acc *= f
@@ -141,6 +158,73 @@ def _chart(snap, btc_series, today_d):
         else:
             ai.append(None)
     return {"dates": dates, "btc": btc, "qqq": qqq, "ai": ai}
+
+
+def _series_tail(ser, before: str | None = None) -> str | None:
+    """Latest date with a value in the claim window, optionally strictly before `before`."""
+    ds = [d for d in (ser or {}) if d >= jm.TWEET_DATE and (before is None or d < before)]
+    return max(ds) if ds else None
+
+
+def _data_tail(snap: dict, btc_series: dict, today_d: dt.date | None = None) -> dict:
+    """How far each leg's closes actually reach, and how far behind the equity legs are.
+
+    BTC prints 7 days a week and the crypto feed already carries a partial candle for today, so
+    the BTC tail is taken from *closed* days only: on any normal morning equities' last close is
+    yesterday and so is BTC's, which is not a lag. A lag means the equity feed skipped sessions it
+    should have (2026-11-25 to 11-30: QQQ/AI stuck at 11/25 while BTC closed through 11/30), and
+    that is what guard_payload blocks on.
+    """
+    day = (today_d or jm.today()).isoformat()
+    ai_tails = [_series_tail(snap["series"].get(s), day) for s in jm.AI_BASKET]
+    ai_tails = [d for d in ai_tails if d]
+    tail: dict = {"btc": _series_tail(btc_series, day),
+            "qqq": _series_tail(snap["series"].get(jm.QQQ), day),
+            "ai": min(ai_tails) if ai_tails else None}
+    lag = None
+    if tail["btc"] and (tail["qqq"] or tail["ai"]):
+        oldest = min(d for d in (tail["qqq"], tail["ai"]) if d)
+        lag = jm.days_between(dt.date.fromisoformat(oldest), dt.date.fromisoformat(tail["btc"]))
+    tail["equity_lag_days"] = lag
+    return tail
+
+
+def _tail_repair(snap: dict, btc_series: dict, t: dt.date, tries: int = 2) -> int:
+    """Re-fetch the last three weeks of equity closes when the feed's tail lags BTC's.
+
+    Why (2026-12-01): over Thanksgiving week the Nasdaq historical table stopped at 11/25 while
+    BTC closed through 11/30. Nothing failed, the guard only counted points, so the page shipped
+    with QQQ/AI ending five days before the orange line. A narrow re-fetch is the repair; if the
+    tail still lags with sessions it should have, guard_payload blocks the publish instead of
+    drawing a chart that ends unevenly.
+    Returns the number of close points added.
+    """
+    series = snap.get("series") or {}
+    syms = [s for s in series if series.get(s)]
+    btc_tail = _data_tail(snap, btc_series, t)["btc"]
+    if not syms or not btc_tail:
+        return 0
+    added = 0
+    for attempt in range(1, tries + 1):
+        equity_tail = _data_tail(snap, btc_series, t)["qqq"]
+        if equity_tail and equity_tail >= btc_tail:
+            break
+        fresh = jm.nasdaq_closes(syms, t - dt.timedelta(days=21), t)
+        for s, ser in fresh.items():
+            cur = series.setdefault(s, {})
+            for d, px in ser.items():
+                if d >= jm.TWEET_DATE and d not in cur:
+                    cur[d] = px
+                    added += 1
+        if added:
+            snap["equities"] = jm.equity_rets(series, snap.get("divs") or {}, [])
+            snap["ai_ret"], snap["ai_parts"] = jm.basket_ret(snap["equities"], jm.AI_BASKET)
+        equity_tail = _data_tail(snap, btc_series, t)["qqq"]
+        if equity_tail and equity_tail >= btc_tail:
+            break
+        if attempt < tries:
+            time.sleep(20)
+    return added
 
 
 def build_payload(snap, legs, bets_, today_d, infl, btc_series) -> dict:
@@ -182,6 +266,7 @@ def build_payload(snap, legs, bets_, today_d, infl, btc_series) -> dict:
     if qqq_series and len(qqq_series) == 1 and today_d.isoformat() in qqq_series:
         notes.append("QQQ price is a real-time quote (Nasdaq historical feed was "
                      "down on this run).")
+    data_tail = _data_tail(snap, btc_series, today_d)
 
     return {
         "meta": {
@@ -200,6 +285,7 @@ def build_payload(snap, legs, bets_, today_d, infl, btc_series) -> dict:
                 "btc_ath_alt": jm.BTC_ATH_ALT,
                 "note": "closes frozen at the 2026-09-21 close.",
             },
+            "data_tail": data_tail,
         },
         "standing": _standing(qqq_ret, ai_ret, btc_ret),
         "scoreboard": {
@@ -262,6 +348,16 @@ def guard_payload(payload: dict, prev_path: str, basket_pts: dict | None = None)
         problems.append("QQQ scoreboard price is null")
     if (sb.get("ai") or {}).get("ret_pct") is None:
         problems.append("AI scoreboard return is null")
+    # An equity feed that skipped sessions draws the orange line past the end of the others and
+    # leaves the chart's last point contradicting the scoreboard above it (2026-12-01: QQQ/AI
+    # stuck at 11/25 while BTC closed through 11/30). A weekend or one holiday is normal, so the
+    # floor is four calendar days of lag.
+    tail = (payload.get("meta") or {}).get("data_tail") or {}
+    lag = tail.get("equity_lag_days")
+    if lag is not None and lag > 3:
+        problems.append(f"equity closes are {lag} days behind BTC (QQQ {tail.get('qqq')}, "
+                        f"AI {tail.get('ai')}, BTC {tail.get('btc')}): the chart lines would "
+                        f"not end together")
     prev = None
     try:
         with open(prev_path, encoding="utf-8") as f:
@@ -293,6 +389,7 @@ def main() -> int:
     dry = bool(os.environ.get("DRY_RUN"))
     t = jm.today()
     carried = {}
+    repaired = 0
     try:
         snap = jm.build_snapshot(t)                    # total-return snapshot
         # Fill any dates this run's feed missed from the last published closes before anything is
@@ -302,9 +399,15 @@ def main() -> int:
             print("publish: carried closes from the last publish for "
                   + ", ".join(f"{s} ({n})" for s, n in sorted(carried.items())),
                   file=sys.stderr)
+        btc_series = jm.btc_daily(max(40, jm.days_between(dt.date.fromisoformat(jm.TWEET_DATE), t) + 3))
+        # The equity table can lag BTC by a session or more (Thanksgiving week 2026). Re-fetch the
+        # recent window before charting so all three lines end on the same close.
+        repaired = _tail_repair(snap, btc_series, t)
+        if repaired:
+            print(f"publish: equity tail lagged BTC, re-fetched {repaired} close points",
+                  file=sys.stderr)
         legs = jm.milestone_positions(snap, t)
         b = jm.bets(snap, legs, t)
-        btc_series = jm.btc_daily(max(40, jm.days_between(dt.date.fromisoformat(jm.TWEET_DATE), t) + 3))
     except Exception as e:                              # noqa: BLE001
         print(f"PUBLISH FAILED: fetch error {repr(e)[:240]}", file=sys.stderr)
         return 1
@@ -315,6 +418,10 @@ def main() -> int:
         print(f"publish: CPI unavailable ({repr(e)[:120]}), omitting", file=sys.stderr)
 
     payload = build_payload(snap, legs, b, t, infl, btc_series)
+    if repaired:
+        payload["notes"].append(
+            f"Equity feed lagged BTC on this run: {repaired} recent closes re-fetched so all "
+            "three chart lines end on the same session.")
     if carried:
         payload["notes"].append(
             "Vendor gap on this run: closes carried from the previous publish for "
@@ -335,7 +442,8 @@ def main() -> int:
               "as_of": payload["meta"]["as_of"], "dates": ndates, "coverage": cov,
               "standing": payload.get("standing"), "blocked": bool(problems),
               "problems": problems, "forced": bool(os.environ.get("FORCE_PUBLISH")),
-              "ai_basket_points": basket_pts, "carried": carried}
+              "ai_basket_points": basket_pts, "carried": carried, "repaired": repaired,
+              "data_tail": (payload.get("meta") or {}).get("data_tail")}
     try:
         os.makedirs(os.path.dirname(status_path), exist_ok=True)
         with open(status_path, "w", encoding="utf-8") as f:
