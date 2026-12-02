@@ -5,10 +5,10 @@
   "tweet_url": "https://x.com/Jason/status/2102051827671871601",
   "tweet2_url": "https://x.com/jason/status/2114956980674605075",
   "ref_url": "https://x.com/AlexesNakamoto/status/2115053956355231814",
-  "as_of": "2026-12-01",
-  "day_of": 71,
+  "as_of": "2026-12-02",
+  "day_of": 72,
   "total_days": 1095,
-  "generated_at": "2026-12-01T21:16:22Z",
+  "generated_at": "2026-12-02T23:17:06Z",
   "baselines": {
    "QQQ": 741.47,
    "BTC": 81169.04,
@@ -18,26 +18,26 @@
    "note": "closes frozen at the 2026-09-21 close."
   },
   "data_tail": {
-   "btc": "2026-11-30",
-   "qqq": "2026-11-30",
-   "ai": "2026-11-30",
+   "btc": "2026-12-01",
+   "qqq": "2026-12-01",
+   "ai": "2026-12-01",
    "equity_lag_days": 0
   }
  },
  "standing": "both ahead of BTC",
  "scoreboard": {
   "btc": {
-   "price": 60271.0,
-   "ret_pct": -25.75
+   "price": 58954.0,
+   "ret_pct": -27.37
   },
   "qqq": {
-   "price": 658.15,
-   "ret_pct": -11.24,
-   "behind_btc_pct": 14.51
+   "price": 670.01,
+   "ret_pct": -9.64,
+   "behind_btc_pct": 17.73
   },
   "ai": {
-   "ret_pct": -15.69,
-   "behind_btc_pct": 10.05,
+   "ret_pct": -13.6,
+   "behind_btc_pct": 13.77,
    "basket": [
     "NVDA",
     "MSFT",
@@ -50,21 +50,21 @@
     "SPCX"
    ],
    "parts": {
-    "NVDA": -32.91,
-    "MSFT": -2.682,
-    "GOOGL": -16.849,
-    "AMZN": 0.112,
-    "META": -14.54,
-    "AVGO": -10.577,
-    "AMD": -30.501,
-    "TSM": -17.92,
-    "SPCX": -9.174
+    "NVDA": -31.098,
+    "MSFT": -5.027,
+    "GOOGL": -15.493,
+    "AMZN": 1.559,
+    "META": -12.584,
+    "AVGO": -5.735,
+    "AMD": -24.665,
+    "TSM": -15.011,
+    "SPCX": -9.45
    }
   },
   "mags": {
-   "price": 67.56,
-   "ret_pct": -7.41,
-   "behind_btc_pct": 18.33
+   "price": 68.39,
+   "ret_pct": -6.28,
+   "behind_btc_pct": 21.09
   }
  },
  "bets": {
@@ -105,7 +105,7 @@
     "kind": "ath",
     "resolves": "2027-09-21",
     "status": "open",
-    "note": "BTC 52.2% below $126,080 · 294 days left",
+    "note": "BTC 53.2% below $126,080 · 293 days left",
     "leg": null
    },
    {
@@ -128,20 +128,20 @@
  },
  "record_high": {
   "ath": 126080.0,
-  "btc": 60271.0,
-  "below_pct": 52.2,
-  "below_usd": 65809.0,
+  "btc": 58954.0,
+  "below_pct": 53.24,
+  "below_usd": 67126.0,
   "peak_since": {
    "date": "2026-09-23",
    "high": 87274.4
   },
-  "days_left": 294
+  "days_left": 293
  },
  "test_57k": {
   "threshold": 57000.0,
-  "btc": 60271.0,
-  "above_pct": 5.7,
-  "days_left": 330
+  "btc": 58954.0,
+  "above_pct": 3.4,
+  "days_left": 329
  },
  "cpi": {
   "yoy_pct": 0,
@@ -200,7 +200,8 @@
    "2026-11-24",
    "2026-11-25",
    "2026-11-27",
-   "2026-11-30"
+   "2026-11-30",
+   "2026-12-01"
   ],
   "btc": [
    -0.0,
@@ -252,7 +253,8 @@
    -24.568,
    -26.377,
    -25.451,
-   -26.126
+   -26.126,
+   -26.632
   ],
   "qqq": [
    0.0,
@@ -304,7 +306,8 @@
    -13.941,
    -14.504,
    -12.203,
-   -11.237
+   -11.237,
+   -9.638
   ],
   "ai": [
    -0.0,
@@ -356,9 +359,12 @@
    -19.035,
    -19.908,
    -17.642,
-   -15.71
+   -15.71,
+   -13.619
   ]
  },
- "notes": [],
+ "notes": [
+  "NVDA: no close for 2026-12-02 dividend $0.2500, total return slightly understated"
+ ],
  "disclaimer": "Tracked in the open. Equity legs are total return (dividends reinvested); verdicts stay nominal."
 }
