@@ -5,7 +5,7 @@ name: daily-verify
 # Why (2026-11-25): two publishers (this schedule and the local guarded cron on the Umbrel) both
 # committed data.json to main, forked their histories, and the local push was rejected every day
 # from 2026-11-12 while this workflow kept succeeding. One writer, one history: the Umbrel cron
-# (job 2d63da4d0d91, 21:15 UTC) is the only publisher, and this job is the independent daily check
+# (job 2d63da4d0d91, 23:15 UTC) is the only publisher, and this job is the independent daily check
 # that the feed still produces a publishable, renderable payload.
 #
 # It runs the real publisher with DRY_RUN=1: fetch, guard, build data.json, run the page's own
