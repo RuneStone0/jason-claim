@@ -5,10 +5,10 @@
   "tweet_url": "https://x.com/Jason/status/2102051827671871601",
   "tweet2_url": "https://x.com/jason/status/2114956980674605075",
   "ref_url": "https://x.com/AlexesNakamoto/status/2115053956355231814",
-  "as_of": "2026-12-04",
-  "day_of": 74,
+  "as_of": "2026-12-05",
+  "day_of": 75,
   "total_days": 1095,
-  "generated_at": "2026-12-04T23:18:17Z",
+  "generated_at": "2026-12-05T23:17:17Z",
   "baselines": {
    "QQQ": 741.47,
    "BTC": 81169.04,
@@ -18,26 +18,26 @@
    "note": "closes frozen at the 2026-09-21 close."
   },
   "data_tail": {
-   "btc": "2026-12-03",
-   "qqq": "2026-12-03",
-   "ai": "2026-12-03",
+   "btc": "2026-12-04",
+   "qqq": "2026-12-04",
+   "ai": "2026-12-04",
    "equity_lag_days": 0
   }
  },
  "standing": "both ahead of BTC",
  "scoreboard": {
   "btc": {
-   "price": 44570.0,
-   "ret_pct": -45.09
+   "price": 42959.0,
+   "ret_pct": -47.07
   },
   "qqq": {
-   "price": 672.16,
-   "ret_pct": -9.35,
-   "behind_btc_pct": 35.74
+   "price": 654.41,
+   "ret_pct": -11.74,
+   "behind_btc_pct": 35.33
   },
   "ai": {
-   "ret_pct": -14.22,
-   "behind_btc_pct": 30.87,
+   "ret_pct": -18.15,
+   "behind_btc_pct": 28.92,
    "basket": [
     "NVDA",
     "MSFT",
@@ -50,21 +50,21 @@
     "SPCX"
    ],
    "parts": {
-    "NVDA": -33.671,
-    "MSFT": -6.695,
-    "GOOGL": -17.821,
-    "AMZN": 0.128,
-    "META": -15.344,
-    "AVGO": -5.123,
-    "AMD": -20.323,
-    "TSM": -15.521,
-    "SPCX": -8.634
+    "NVDA": -38.852,
+    "MSFT": -10.112,
+    "GOOGL": -19.602,
+    "AMZN": -1.521,
+    "META": -15.589,
+    "AVGO": -12.541,
+    "AMD": -26.706,
+    "TSM": -19.484,
+    "SPCX": -13.066
    }
   },
   "mags": {
-   "price": 67.06,
-   "ret_pct": -8.1,
-   "behind_btc_pct": 36.99
+   "price": 65.4,
+   "ret_pct": -10.37,
+   "behind_btc_pct": 36.7
   }
  },
  "bets": {
@@ -105,7 +105,7 @@
     "kind": "ath",
     "resolves": "2027-09-21",
     "status": "open",
-    "note": "BTC 64.6% below $126,080 · 291 days left",
+    "note": "BTC 65.9% below $126,080 · 290 days left",
     "leg": null
    },
    {
@@ -113,7 +113,7 @@
     "kind": "57k",
     "resolves": "2027-10-27",
     "status": "won",
-    "note": "BTC printed $42,500 on 2026-12-04, at/below $57,000",
+    "note": "BTC printed $40,703 on 2026-12-05, at/below $57,000",
     "leg": null
    },
    {
@@ -128,20 +128,20 @@
  },
  "record_high": {
   "ath": 126080.0,
-  "btc": 44570.0,
-  "below_pct": 64.65,
-  "below_usd": 81510.0,
+  "btc": 42959.0,
+  "below_pct": 65.93,
+  "below_usd": 83121.0,
   "peak_since": {
    "date": "2026-09-23",
    "high": 87274.4
   },
-  "days_left": 291
+  "days_left": 290
  },
  "test_57k": {
   "threshold": 57000.0,
-  "btc": 44570.0,
-  "above_pct": -21.8,
-  "days_left": 327
+  "btc": 42959.0,
+  "above_pct": -24.6,
+  "days_left": 326
  },
  "cpi": {
   "yoy_pct": 0,
@@ -203,7 +203,8 @@
    "2026-11-30",
    "2026-12-01",
    "2026-12-02",
-   "2026-12-03"
+   "2026-12-03",
+   "2026-12-04"
   ],
   "btc": [
    -0.0,
@@ -258,7 +259,8 @@
    -26.126,
    -26.632,
    -26.533,
-   -27.447
+   -27.447,
+   -34.845
   ],
   "qqq": [
    0.0,
@@ -313,7 +315,8 @@
    -11.237,
    -9.638,
    -10.143,
-   -9.348
+   -9.348,
+   -11.742
   ],
   "ai": [
    -0.0,
@@ -368,7 +371,8 @@
    -15.71,
    -13.619,
    -14.397,
-   -14.251
+   -14.251,
+   -18.186
   ]
  },
  "notes": [],
