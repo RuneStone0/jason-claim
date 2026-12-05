@@ -131,10 +131,16 @@ NASDAQ_CLASS = {
     "SPCX": "stocks",
 }
 
-STATE_DIR = Path("/tmp/jason-claim")   # scrubbed for CI (no /opt/data on runners)
+# Durable by default in production; the GitHub Actions runner has no /opt/data,
+# so the cron shims export JASON_STATE_DIR and CI keeps the /tmp fallback.
+STATE_DIR = Path(os.environ.get("JASON_STATE_DIR") or "/tmp/jason-claim")
 STATE = STATE_DIR / "state.json"
 REPORTS = STATE_DIR / "reports"
 LOG = STATE_DIR / "monitor.log"
+# One marker file per settled bet. state.json alone was not enough: it lived in
+# /tmp, got wiped by a container restart, and the same "bet just WON" mail went
+# out six times (2026-11-21, 11-22, 11-27, 12-01, 12-04, 12-05).
+LEDGER = STATE_DIR / "notified"
 SENDER = "/opt/data/profiles/alfred/scripts/send_report_html.py"
 RICH_SENDER = "/opt/data/profiles/alfred/scripts/send_report_rich.py"
 SHOT = "/opt/data/scripts/html_shot.py"
@@ -173,6 +179,29 @@ def load_state() -> dict:
 def save_state(st: dict) -> None:
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     STATE.write_text(json.dumps(st, indent=1, sort_keys=True), encoding="utf-8")
+
+
+def bet_notified(st: dict, key: str):
+    """Return the receipt for a settled bet, or None if it was never announced.
+
+    Two places, on purpose: a marker file in the durable state dir and the
+    matching state.json key. Either one alone is enough to stay silent, so a
+    wiped or corrupt state.json can never replay an announcement.
+    """
+    p = LEDGER / f"{key}.json"
+    if p.exists():
+        try:
+            return json.loads(p.read_text(encoding="utf-8"))
+        except Exception:            # noqa: BLE001
+            return {"marker": str(p)}
+    return st.get(f"{key}_notified")
+
+
+def mark_bet_notified(st: dict, key: str, payload: dict) -> None:
+    LEDGER.mkdir(parents=True, exist_ok=True)
+    (LEDGER / f"{key}.json").write_text(
+        json.dumps(payload, indent=1, sort_keys=True), encoding="utf-8")
+    st[f"{key}_notified"] = payload
 
 
 def http(url: str, timeout: int = 25, tries: int = 3, delay: int = 4,
@@ -1321,13 +1350,16 @@ def render_ath_alert(snap, today_d) -> str:
 def render_57k_alert(snap, today_d) -> str:
     low = snap.get("btc_low_since") or {}
     b = bets(snap, milestone_positions(snap, today_d), today_d)
-    L = [f"Subject: ⚠️ BTC printed $57,000, Jason's 'test the 57k low' bet just WON",
+    printed = (f"${low['low']:,.0f}" if isinstance(low.get("low"), (int, float))
+               else f"${CLAIM_C_57K:,.0f}+")
+    L = [f"Subject: ⚠️ BTC printed {printed}, Jason's 'test the 57k low' bet WON",
          "Kind: jason-claim-alert",
          "# Jason's 'test $57k' bet just won",
-         f"**BTC printed ${low.get('low'):,.0f} on {low.get('date')}**, at/below the "
+         f"**BTC printed {printed} on {low.get('date')}**, at/below the "
          f"**${CLAIM_C_57K:,.0f}** level his {TWEET2_DATE} tweet said it would test "
          f"within 12 months.",
          f"- **Bets now: {b['headline']}**.",
+         f"- This is one bet of his six, settled once. No repeat email for this one.",
          f"- BTC spot at detection: ${snap['btc_spot']:,.0f} ({pct(snap['btc_ret'])} since the first tweet).",
          f"- [Original tweet]({TWEET2_URL})",
          "",
@@ -1536,26 +1568,27 @@ def run_daily(dry: bool, force: bool) -> int:
     acted = False
 
     # 1) claim B, the record high
-    if snap["ath_broken"] and not st.get("ath_broken_notified"):
+    if snap["ath_broken"] and not bet_notified(st, "ath_broken"):
         stake = snap["btc_peak_since"]
         send(render_ath_alert(snap, t), f"ALERT-ath-broken-{t.isoformat()}.md", dry)
-        st["ath_broken_notified"] = {"date": stake["date"], "high": stake["high"],
-                                     "detected": t.isoformat()}
+        mark_bet_notified(st, "ath_broken",
+                          {"date": stake["date"], "high": stake["high"],
+                           "detected": t.isoformat()})
         acted = True
 
     # 2) claim C, BTC tested $57,000 (Jason WINS that bet)
-    if snap.get("tested_57k") and not st.get("tested_57k_notified"):
+    if snap.get("tested_57k") and not bet_notified(st, "tested_57k"):
         low = snap.get("btc_low_since") or {}
         send(render_57k_alert(snap, t), f"ALERT-57k-tested-{t.isoformat()}.md", dry)
-        st["tested_57k_notified"] = {"date": low.get("date"), "low": low.get("low"),
-                                     "detected": t.isoformat()}
+        mark_bet_notified(st, "tested_57k",
+                          {"date": low.get("date"), "low": low.get("low"),
+                           "detected": t.isoformat()})
         acted = True
 
     # 3) claim A, a milestone that has arrived and is not yet reported
-    resolved = st.get("milestones_reported") or {}
-    already = {v.get("date") for v in resolved.values()}
     pending = [m for _, m in MILESTONES
-               if dt.date.fromisoformat(m) <= t and m not in already]
+               if dt.date.fromisoformat(m) <= t
+               and not bet_notified(st, f"milestone_{m}")]
     if pending:
         first = min(dt.date.fromisoformat(m) for m in pending)
         window_from = first - dt.timedelta(days=5)
@@ -1568,9 +1601,10 @@ def run_daily(dry: bool, force: bool) -> int:
             if row["status"] == "decided" and row["date"] in pending:
                 send(render_milestone_alert(row, t),
                      f"ALERT-milestone-{row['leg']}m-{t.isoformat()}.md", dry)
-                st.setdefault("milestones_reported", {})[row["leg"]] = {
-                    "date": row["date"], "verdict": row["verdict"],
-                    "reported": t.isoformat()}
+                mark_bet_notified(st, f"milestone_{row['date']}",
+                                  {"leg": row["leg"], "date": row["date"],
+                                   "verdict": row["verdict"],
+                                   "reported": t.isoformat()})
                 acted = True
 
     if not dry:
@@ -1599,9 +1633,18 @@ def selftest() -> int:
     """Stubbed end-to-end test, no network, no mail, throwaway state dir."""
     import tempfile
 
-    global STATE_DIR, STATE, REPORTS, LOG
+    global STATE_DIR, STATE, REPORTS, LOG, LEDGER
     tmp = Path(tempfile.mkdtemp(prefix="jason-selftest-"))
     STATE_DIR, STATE, REPORTS, LOG = tmp, tmp / "state.json", tmp / "reports", tmp / "monitor.log"
+    LEDGER = tmp / "notified"
+
+    def reset_guard():
+        """Fresh state between scenarios, INCLUDING the durable bet receipts."""
+        if STATE.exists():
+            STATE.unlink()
+        if LEDGER.exists():
+            for p in LEDGER.glob("*.json"):
+                p.unlink()
     fails, sent = [], []
     real_send = globals()["send"]          # kept so the guard can be proven
 
@@ -1675,7 +1718,7 @@ def selftest() -> int:
     try:
         # 1, normal day, claim intact, both behind BTC -> "losing" wording
         set_today("2026-09-26")
-        STATE.unlink(missing_ok=True)
+        reset_guard()
         stub(equity_mult={s: 0.99 for s in AI_BASKET} | {QQQ: 1.004},
              spot_v=84300.0, highs={"2026-09-25": 87274.4})
         snap = build_snapshot(today())
@@ -1701,7 +1744,7 @@ def selftest() -> int:
 
         # 3, BTC breaks the record high -> alert once, then silent
         n1 = len(sent)
-        STATE.unlink(missing_ok=True)
+        reset_guard()
         stub(spot_v=130000.0, highs={"2026-09-25": 130500.0})
         run_daily(False, False)
         check("ATH break alert fired", any("ALERT-ath-broken" in n for n, _ in sent[n1:]),
@@ -1725,7 +1768,7 @@ def selftest() -> int:
 
         # 3b, BTC tests $57,000 -> claim C won early (Jason wins), alert once
         set_today("2026-11-05")
-        STATE.unlink(missing_ok=True)
+        reset_guard()
         stub(spot_v=56900.0, highs={"2026-11-04": 58000.0},
              lows={"2026-11-04": 56800.0})
         n57 = len(sent)
@@ -1743,9 +1786,20 @@ def selftest() -> int:
         run_daily(False, False)
         check("57k alert not repeated", len(sent) == n57b)
 
+        # 3c, REGRESSION (2026-12-05): a container restart wipes /tmp, so the
+        # receipt must not live in state.json alone. Wipe the state and prove the
+        # already-announced win stays silent.
+        if STATE.exists():
+            STATE.unlink()
+        run_daily(False, False)
+        check("settled bet stays silent after state.json is wiped",
+              len(sent) == n57b, str([n for n, _ in sent[n57b:]]))
+        check("settled bet leaves a durable marker",
+              (LEDGER / "tested_57k.json").exists(), str(LEDGER))
+
         # 4, milestone decided: he WINS (both QQQ and AI above BTC)
         set_today("2027-09-22")
-        STATE.unlink(missing_ok=True)
+        reset_guard()
         stub(equity_mult={s: 1.80 for s in AI_BASKET} | {QQQ: 1.50},
              spot_v=90000.0, highs={},
              days=[TWEET_DATE, "2027-09-21"],
@@ -1754,11 +1808,12 @@ def selftest() -> int:
         check("milestone alert fired", any("ALERT-milestone-12m" in n for n, _ in sent),
               [n for n, _ in sent][-3:])
         check("milestone verdict = he wins", "JASON WINS" in sent[-1][1], sent[-1][1][:300])
-        check("milestone recorded", "12" in (load_state().get("milestones_reported") or {}))
+        check("milestone recorded",
+              bet_notified(load_state(), "milestone_2027-09-21") is not None)
 
         # 5, same milestone, split result (QQQ beats BTC, AI basket does not)
         set_today("2027-09-22")
-        STATE.unlink(missing_ok=True)
+        reset_guard()
         stub(equity_mult={s: 1.02 for s in AI_BASKET} | {QQQ: 1.50},
              spot_v=90000.0, highs={},
              days=[TWEET_DATE, "2027-09-21"],
@@ -1768,7 +1823,7 @@ def selftest() -> int:
 
         # 6, data-source failure path (monthly) emails once and does not crash
         set_today("2026-10-01")
-        STATE.unlink(missing_ok=True)
+        reset_guard()
         globals()["nasdaq_closes"] = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom"))
         globals()["btc_spot"] = lambda: (_ for _ in ()).throw(RuntimeError("boom"))
         n3 = len(sent)
@@ -1780,7 +1835,7 @@ def selftest() -> int:
 
         # 7, real terms (debasement) + the ready-to-post draft
         set_today("2027-09-22")
-        STATE.unlink(missing_ok=True)
+        reset_guard()
         stub(equity_mult={s: 1.30 for s in AI_BASKET} | {QQQ: 1.20},
              spot_v=100000.0, highs={"2027-09-20": 101000.0},
              days=[TWEET_DATE, "2027-09-21", "2027-09-22"],
@@ -1966,7 +2021,7 @@ def selftest() -> int:
 
         # 7b, the draft changes shape in the three states
         set_today("2026-09-26")          # before any milestone: the intact state
-        STATE.unlink(missing_ok=True)
+        reset_guard()
         stub(equity_mult={s: 0.99 for s in AI_BASKET} | {QQQ: 1.004},
              spot_v=84300.0, highs={"2026-09-25": 87274.4})
         snapi = build_snapshot(today())
@@ -2005,7 +2060,7 @@ def selftest() -> int:
         # (This is the regression test for the 2026-09-26 incident, where a
         # harness run put a stubbed-numbers email in the user's mailbox.)
         set_today("2026-09-27")
-        STATE.unlink(missing_ok=True)
+        reset_guard()
         globals()["send"] = real_send          # temporarily un-patch the harness
         n_guard = len(sent)
         refused = real_send("Subject: guard probe\n\nthis must never be sent",
@@ -2039,7 +2094,7 @@ def selftest() -> int:
               exp_tr > exp_px, f"{exp_tr:.4f} vs {exp_px:.4f}")
         # and through the real pipeline: TR must be used as the primary figure
         set_today("2026-12-23")
-        STATE.unlink(missing_ok=True)
+        reset_guard()
         stub(spot_v=84000.0, highs={}, divs={"QQQ": [("2026-12-22", 3.0918)]},
              days=[TWEET_DATE, "2026-12-22"])
         snap_tr = build_snapshot(today())
