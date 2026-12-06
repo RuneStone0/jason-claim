@@ -5,10 +5,10 @@
   "tweet_url": "https://x.com/Jason/status/2102051827671871601",
   "tweet2_url": "https://x.com/jason/status/2114956980674605075",
   "ref_url": "https://x.com/AlexesNakamoto/status/2115053956355231814",
-  "as_of": "2026-12-05",
-  "day_of": 75,
+  "as_of": "2026-12-06",
+  "day_of": 76,
   "total_days": 1095,
-  "generated_at": "2026-12-05T23:17:17Z",
+  "generated_at": "2026-12-06T23:19:01Z",
   "baselines": {
    "QQQ": 741.47,
    "BTC": 81169.04,
@@ -18,26 +18,26 @@
    "note": "closes frozen at the 2026-09-21 close."
   },
   "data_tail": {
-   "btc": "2026-12-04",
+   "btc": "2026-12-05",
    "qqq": "2026-12-04",
    "ai": "2026-12-04",
-   "equity_lag_days": 0
+   "equity_lag_days": 1
   }
  },
  "standing": "both ahead of BTC",
  "scoreboard": {
   "btc": {
-   "price": 42959.0,
-   "ret_pct": -47.07
+   "price": 46206.0,
+   "ret_pct": -43.07
   },
   "qqq": {
    "price": 654.41,
    "ret_pct": -11.74,
-   "behind_btc_pct": 35.33
+   "behind_btc_pct": 31.33
   },
   "ai": {
    "ret_pct": -18.15,
-   "behind_btc_pct": 28.92,
+   "behind_btc_pct": 24.92,
    "basket": [
     "NVDA",
     "MSFT",
@@ -64,7 +64,7 @@
   "mags": {
    "price": 65.4,
    "ret_pct": -10.37,
-   "behind_btc_pct": 36.7
+   "behind_btc_pct": 32.7
   }
  },
  "bets": {
@@ -105,7 +105,7 @@
     "kind": "ath",
     "resolves": "2027-09-21",
     "status": "open",
-    "note": "BTC 65.9% below $126,080 · 290 days left",
+    "note": "BTC 63.4% below $126,080 · 289 days left",
     "leg": null
    },
    {
@@ -128,20 +128,20 @@
  },
  "record_high": {
   "ath": 126080.0,
-  "btc": 42959.0,
-  "below_pct": 65.93,
-  "below_usd": 83121.0,
+  "btc": 46206.0,
+  "below_pct": 63.35,
+  "below_usd": 79874.0,
   "peak_since": {
    "date": "2026-09-23",
    "high": 87274.4
   },
-  "days_left": 290
+  "days_left": 289
  },
  "test_57k": {
   "threshold": 57000.0,
-  "btc": 42959.0,
-  "above_pct": -24.6,
-  "days_left": 326
+  "btc": 46206.0,
+  "above_pct": -18.9,
+  "days_left": 325
  },
  "cpi": {
   "yoy_pct": 0,
