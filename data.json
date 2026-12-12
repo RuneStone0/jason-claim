@@ -5,10 +5,10 @@
   "tweet_url": "https://x.com/Jason/status/2102051827671871601",
   "tweet2_url": "https://x.com/jason/status/2114956980674605075",
   "ref_url": "https://x.com/AlexesNakamoto/status/2115053956355231814",
-  "as_of": "2026-12-11",
-  "day_of": 81,
+  "as_of": "2026-12-12",
+  "day_of": 82,
   "total_days": 1095,
-  "generated_at": "2026-12-11T23:16:21Z",
+  "generated_at": "2026-12-12T23:16:18Z",
   "baselines": {
    "QQQ": 741.47,
    "BTC": 81169.04,
@@ -18,26 +18,26 @@
    "note": "closes frozen at the 2026-09-21 close."
   },
   "data_tail": {
-   "btc": "2026-12-10",
-   "qqq": "2026-12-10",
-   "ai": "2026-12-10",
+   "btc": "2026-12-11",
+   "qqq": "2026-12-11",
+   "ai": "2026-12-11",
    "equity_lag_days": 0
   }
  },
  "standing": "both ahead of BTC",
  "scoreboard": {
   "btc": {
-   "price": 46867.0,
-   "ret_pct": -42.26
+   "price": 47514.0,
+   "ret_pct": -41.46
   },
   "qqq": {
-   "price": 632.6,
-   "ret_pct": -14.68,
-   "behind_btc_pct": 27.58
+   "price": 640.57,
+   "ret_pct": -13.61,
+   "behind_btc_pct": 27.85
   },
   "ai": {
-   "ret_pct": -20.65,
-   "behind_btc_pct": 21.61,
+   "ret_pct": -18.5,
+   "behind_btc_pct": 22.96,
    "basket": [
     "NVDA",
     "MSFT",
@@ -50,21 +50,21 @@
     "SPCX"
    ],
    "parts": {
-    "NVDA": -44.684,
-    "MSFT": -11.79,
-    "GOOGL": -23.321,
-    "AMZN": -3.312,
-    "META": -12.399,
-    "AVGO": -11.03,
-    "AMD": -33.804,
-    "TSM": -27.156,
-    "SPCX": -8.317
+    "NVDA": -43.821,
+    "MSFT": -12.128,
+    "GOOGL": -24.203,
+    "AMZN": -2.345,
+    "META": -7.273,
+    "AVGO": -3.27,
+    "AMD": -31.72,
+    "TSM": -25.648,
+    "SPCX": -4.669
    }
   },
   "mags": {
-   "price": 62.42,
-   "ret_pct": -14.46,
-   "behind_btc_pct": 27.8
+   "price": 62.9,
+   "ret_pct": -13.8,
+   "behind_btc_pct": 27.66
   }
  },
  "bets": {
@@ -105,7 +105,7 @@
     "kind": "ath",
     "resolves": "2027-09-21",
     "status": "open",
-    "note": "BTC 62.8% below $126,080 · 284 days left",
+    "note": "BTC 62.3% below $126,080 · 283 days left",
     "leg": null
    },
    {
@@ -128,20 +128,20 @@
  },
  "record_high": {
   "ath": 126080.0,
-  "btc": 46867.0,
-  "below_pct": 62.83,
-  "below_usd": 79213.0,
+  "btc": 47514.0,
+  "below_pct": 62.31,
+  "below_usd": 78566.0,
   "peak_since": {
    "date": "2026-09-23",
    "high": 87274.4
   },
-  "days_left": 284
+  "days_left": 283
  },
  "test_57k": {
   "threshold": 57000.0,
-  "btc": 46867.0,
-  "above_pct": -17.8,
-  "days_left": 320
+  "btc": 47514.0,
+  "above_pct": -16.6,
+  "days_left": 319
  },
  "cpi": {
   "yoy_pct": 3.73,
@@ -208,7 +208,8 @@
    "2026-12-07",
    "2026-12-08",
    "2026-12-09",
-   "2026-12-10"
+   "2026-12-10",
+   "2026-12-11"
   ],
   "btc": [
    -0.0,
@@ -268,7 +269,8 @@
    -42.831,
    -41.581,
    -41.726,
-   -37.876
+   -37.876,
+   -42.22
   ],
   "qqq": [
    0.0,
@@ -328,7 +330,8 @@
    -13.124,
    -12.373,
    -11.839,
-   -14.683
+   -14.683,
+   -13.608
   ],
   "ai": [
    -0.0,
@@ -388,7 +391,8 @@
    -19.473,
    -18.773,
    -18.384,
-   -20.693
+   -20.693,
+   -18.541
   ]
  },
  "notes": [],
