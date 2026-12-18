@@ -8,7 +8,7 @@
   "as_of": "2026-12-18",
   "day_of": 88,
   "total_days": 1095,
-  "generated_at": "2026-12-18T15:31:13Z",
+  "generated_at": "2026-12-18T23:18:20Z",
   "baselines": {
    "QQQ": 741.47,
    "BTC": 81169.04,
@@ -19,7 +19,7 @@
   },
   "data_tail": {
    "btc": "2026-12-17",
-   "qqq": "2026-12-15",
+   "qqq": "2026-12-17",
    "ai": "2026-12-15",
    "equity_lag_days": 2
   }
@@ -27,17 +27,17 @@
  "standing": "both ahead of BTC",
  "scoreboard": {
   "btc": {
-   "price": 45249.0,
-   "ret_pct": -44.25
+   "price": 45673.0,
+   "ret_pct": -43.73
   },
   "qqq": {
-   "price": 626.53,
-   "ret_pct": -15.5,
-   "behind_btc_pct": 28.75
+   "price": 677.9000244140625,
+   "ret_pct": -8.57,
+   "behind_btc_pct": 35.16
   },
   "ai": {
    "ret_pct": -20.39,
-   "behind_btc_pct": 23.87,
+   "behind_btc_pct": 23.34,
    "basket": [
     "NVDA",
     "MSFT",
@@ -64,7 +64,7 @@
   "mags": {
    "price": 61.71,
    "ret_pct": -15.43,
-   "behind_btc_pct": 28.82
+   "behind_btc_pct": 28.3
   }
  },
  "bets": {
@@ -105,7 +105,7 @@
     "kind": "ath",
     "resolves": "2027-09-21",
     "status": "open",
-    "note": "BTC 64.1% below $126,080 · 277 days left",
+    "note": "BTC 63.8% below $126,080 · 277 days left",
     "leg": null
    },
    {
@@ -128,9 +128,9 @@
  },
  "record_high": {
   "ath": 126080.0,
-  "btc": 45249.0,
-  "below_pct": 64.11,
-  "below_usd": 80831.0,
+  "btc": 45673.0,
+  "below_pct": 63.77,
+  "below_usd": 80407.0,
   "peak_since": {
    "date": "2026-09-23",
    "high": 87274.4
@@ -139,8 +139,8 @@
  },
  "test_57k": {
   "threshold": 57000.0,
-  "btc": 45249.0,
-  "above_pct": -20.6,
+  "btc": 45673.0,
+  "above_pct": -19.9,
   "days_left": 313
  },
  "cpi": {
@@ -211,7 +211,10 @@
    "2026-12-10",
    "2026-12-11",
    "2026-12-14",
-   "2026-12-15"
+   "2026-12-15",
+   "2026-12-16",
+   "2026-12-17",
+   "2026-12-18"
   ],
   "btc": [
    -0.0,
@@ -274,10 +277,13 @@
    -37.876,
    -42.22,
    -41.385,
-   -43.685
+   -43.685,
+   -45.481,
+   -45.795,
+   -43.751
   ],
   "qqq": [
-   0.0,
+   -0.0,
    0.808,
    -0.035,
    -0.05,
@@ -337,7 +343,10 @@
    -14.683,
    -13.608,
    -14.791,
-   -15.502
+   -15.502,
+   -13.828,
+   -9.991,
+   -8.574
   ],
   "ai": [
    -0.0,
@@ -400,6 +409,9 @@
    -20.693,
    -18.541,
    -19.885,
+   -20.388,
+   -20.388,
+   -20.388,
    -20.388
   ]
  },
@@ -416,7 +428,7 @@
   "AMD: dividend history unavailable (HostCircuitOpen('host circuit open: api.nasdaq.com (already ), its return is price-only",
   "TSM: dividend history unavailable (HostCircuitOpen('host circuit open: api.nasdaq.com (already ), its return is price-only",
   "SPCX: dividend history unavailable (HostCircuitOpen('host circuit open: api.nasdaq.com (already ), its return is price-only",
-  "Vendor gap on this run: closes carried from the previous publish for AMD (61 dates), AMZN (61 dates), AVGO (61 dates), GOOGL (61 dates), MAGS (61 dates), META (61 dates), MSFT (61 dates), NVDA (61 dates), QQQ (61 dates), SPCX (61 dates), SPY (61 dates), TSM (61 dates)."
+  "Vendor gap on this run: closes carried from the previous publish for AMD (61 dates), AMZN (61 dates), AVGO (61 dates), GOOGL (61 dates), MAGS (61 dates), META (61 dates), MSFT (61 dates), NVDA (61 dates), SPCX (61 dates), SPY (61 dates), TSM (61 dates)."
  ],
  "disclaimer": "Tracked in the open. Equity legs are total return (dividends reinvested); verdicts stay nominal."
 }
