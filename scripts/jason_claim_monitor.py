@@ -204,6 +204,57 @@ def mark_bet_notified(st: dict, key: str, payload: dict) -> None:
     st[f"{key}_notified"] = payload
 
 
+# --- run budget and per-host breaker ---------------------------------------
+# Measured 2026-12-18: api.nasdaq.com stopped answering from this container (connect and read
+# timeouts, 25s each, no bytes) and one publish run walked 4 limit variants x 3 urllib tries x
+# 25s plus the curl fallback plus the Yahoo and realtime fallbacks per symbol, about 9.5 minutes
+# a symbol, until the cron job hit its own 3600s ceiling and published nothing. Two rules keep
+# one dead vendor host from eating the whole run:
+#   1. a wall-clock budget for the run, checked before every attempt;
+#   2. a host that has already failed completely twice is skipped for the rest of the run
+#      instead of being retried once per symbol.
+# Both are configurable by env so a real diagnosis can widen them without a code edit.
+RUN_STARTED = time.monotonic()
+RUN_BUDGET_S = float(os.environ.get("PUBLISH_BUDGET_S") or 900)
+HOST_FAILS: dict = {}
+HOST_DOWN_UNTIL: dict = {}
+BREAKER_FAILURES = int(os.environ.get("HTTP_BREAKER_FAILURES") or 1)
+BREAKER_COOLDOWN_S = float(os.environ.get("HTTP_BREAKER_COOLDOWN_S") or 1800)
+
+
+class HostCircuitOpen(RuntimeError):
+    """Raised instead of hitting a host that already failed twice in this run."""
+
+
+def _host_of(url: str) -> str:
+    parts = url.split("/")
+    return parts[2].lower() if len(parts) > 2 and "//" in url else url
+
+
+def run_budget_left() -> float:
+    return RUN_BUDGET_S - (time.monotonic() - RUN_STARTED)
+
+
+def _note_host_failure(host: str) -> None:
+    n = HOST_FAILS.get(host, 0) + 1
+    HOST_FAILS[host] = n
+    if n >= BREAKER_FAILURES:
+        HOST_DOWN_UNTIL[host] = time.monotonic() + BREAKER_COOLDOWN_S
+        log(f"http: {host} failed {n}x in a row, skipping it for the rest of this run")
+
+
+def _is_transport_error(e: BaseException) -> bool:
+    """True when the host did not answer, False when it answered badly.
+
+    The 4-limit ladder in nasdaq_closes exists because Nasdaq caches a vendor error per exact
+    URL; that reason only applies when the vendor answered. A host that does not answer at all
+    answers the same way for every limit, so walking the ladder multiplies the timeout by four.
+    """
+    if isinstance(e, urllib.error.HTTPError):
+        return False
+    return isinstance(e, (HostCircuitOpen, TimeoutError, ConnectionError, urllib.error.URLError))
+
+
 def http(url: str, timeout: int = 25, tries: int = 3, delay: int = 4,
          headers: dict = None) -> str:
     """GET a URL as text. urllib first, curl as the fallback.
@@ -215,8 +266,15 @@ def http(url: str, timeout: int = 25, tries: int = 3, delay: int = 4,
     An HTTP client is not a source: if one client is refused, try the other before declaring the
     data gone.
     """
+    host = _host_of(url)
+    if time.monotonic() < HOST_DOWN_UNTIL.get(host, 0):
+        raise HostCircuitOpen(f"host circuit open: {host} (already failed completely in this run)")
+    if run_budget_left() <= 0:
+        raise TimeoutError(f"run budget of {int(RUN_BUDGET_S)}s exhausted before {host}")
     last = None
     for i in range(tries):
+        if run_budget_left() <= 0:
+            raise TimeoutError(f"run budget of {int(RUN_BUDGET_S)}s exhausted before {host}")
         try:
             hdr = {"User-Agent": UA,
                    "Accept": "application/json, text/plain, */*"}
@@ -238,6 +296,7 @@ def http(url: str, timeout: int = 25, tries: int = 3, delay: int = 4,
                 # Another refusal wearing a 200: a bot-wall page. Falling through to curl is the
                 # difference between "the data is gone" and "this client was shown a block page".
                 raise ValueError("html block page")
+            HOST_FAILS[host] = 0
             return body
         except Exception as e:            # noqa: BLE001, any failure -> retry
             last = e
@@ -252,9 +311,11 @@ def http(url: str, timeout: int = 25, tries: int = 3, delay: int = 4,
                             "blocked", "unauthorized", "error 1015", "<!doctype", "<html")):
             raise ValueError(f"curl refusal page: {txt.strip()[:40]}")
         log(f"http: urllib {type(last).__name__} on {url.split('?')[0][:70]} -> curl OK")
+        HOST_FAILS[host] = 0
         return txt
     except Exception:                     # noqa: BLE001
         pass
+    _note_host_failure(host)
     raise last
 
 
@@ -522,6 +583,10 @@ def nasdaq_closes(syms: list, frm: dt.date, to: dt.date) -> dict:
                 break
             except Exception as e:    # noqa: BLE001, any failure -> retry
                 log(f"nasdaq {s} attempt {attempt} limit={lim} failed: {repr(e)[:120]}")
+                if _is_transport_error(e):
+                    # The host did not answer. Every limit variant hits the same dead host, so
+                    # stop walking the ladder and let the Yahoo/quote fallback below run.
+                    break
                 time.sleep(3)
         if not series:
             # History beats a quote: a real-time last price is a single point, which blanks the
@@ -567,7 +632,9 @@ def yahoo_closes(syms: list, rng: str = "3mo") -> dict:
                 log(f"yahoo {s}: {host} returned no closes")
             except Exception as e:    # noqa: BLE001
                 log(f"yahoo {s}: {host} failed: {repr(e)[:90]}")
-                time.sleep(6)
+                if not isinstance(e, HostCircuitOpen):
+                    # No point sleeping after a host that is already out for this run.
+                    time.sleep(6)
         if s not in out:
             log(f"yahoo {s}: NO FALLBACK DATA on any host")
         time.sleep(2)

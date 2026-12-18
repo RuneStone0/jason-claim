@@ -47,7 +47,15 @@ def _cache_merge(snap: dict, cache: dict) -> dict:
     missing dates keeps the line continuous and truthful, and the payload says which symbols were
     carried. Returns {sym: number_of_carried_dates}.
     """
-    series = snap.get("series") or {}
+    series = snap.get("series")
+    if not series:
+        # `snap.get("series") or {}` silently dropped the carry: when the feed delivered
+        # nothing (2026-12-18, api.nasdaq.com timing out) the snapshot's series is an EMPTY
+        # dict, the `or {}` made a fresh local dict, the cache filled that, and the snapshot
+        # was left with no closes while the log said closes were carried for 12 symbols.
+        # Re-attach the dict we mutate so the carry actually reaches the snapshot.
+        series = {}
+        snap["series"] = series
     filled = {}
     for s, old in (cache or {}).items():
         if not isinstance(old, dict):
