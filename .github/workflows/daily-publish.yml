@@ -17,6 +17,9 @@ on:
     # known before the writer runs.
     - cron: '50 13 * * *'
   workflow_dispatch: {}   # manual trigger from the Actions tab
+  pull_request:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -31,8 +34,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          ref: main
 
       - name: Set up Python
         uses: actions/setup-python@v5

@@ -551,11 +551,26 @@ def nasdaq_realtime(sym: str) -> dict:
         return {}
 
 
+def history_tail_stale(series: dict, to: dt.date, floor: int = 3) -> bool:
+    """True when the last close is more than `floor` calendar days before `to`.
+
+    Same floor as the publish guard: a weekend or one holiday is normal; four
+    calendar days means the Nasdaq table stopped while sessions still happened
+    (2026-12-26: QQQ stuck at 12-18, AI at 12-15, while Yahoo had through 12-24).
+    An empty series is stale so the Yahoo fill still runs.
+    """
+    if not series:
+        return True
+    return (to - dt.date.fromisoformat(max(series))).days > floor
+
+
 def nasdaq_closes(syms: list, frm: dt.date, to: dt.date) -> dict:
     """{sym: {iso_date: close}} from the Nasdaq historical API.
 
     If a symbol's historical feed fails (vendor error -> data:null), fall back to
-    the real-time quote so the return calc is not silently dropped."""
+    the real-time quote so the return calc is not silently dropped. A *stale*
+    table (rows come back, but the last date is days behind) is the same class
+    of failure: Yahoo history is merged so newer sessions are not dropped."""
     out = {}
     for s in syms:
         cls = NASDAQ_CLASS.get(s, "stocks")
@@ -588,15 +603,30 @@ def nasdaq_closes(syms: list, frm: dt.date, to: dt.date) -> dict:
                     # stop walking the ladder and let the Yahoo/quote fallback below run.
                     break
                 time.sleep(3)
+        rng = "1y" if (to - frm).days > 90 else "3mo"
         if not series:
             # History beats a quote: a real-time last price is a single point, which blanks the
             # whole chart line (the composite needs every basket name on a date). Try Yahoo
             # history for this one symbol before settling for the quote.
-            rng = "1y" if (to - frm).days > 90 else "3mo"
             series = (yahoo_closes([s], rng=rng) or {}).get(s) or {}
             if series:
                 log(f"nasdaq {s}: historical empty -> yahoo history fallback "
                     f"({len(series)} points)")
+        elif history_tail_stale(series, to):
+            # Rows came back, but the table stopped. Empty-table Yahoo never ran. Merge.
+            nasdaq_max = max(series)
+            y = (yahoo_closes([s], rng=rng) or {}).get(s) or {}
+            added = 0
+            for d, px in y.items():
+                if d not in series:
+                    series[d] = px
+                    added += 1
+            if added:
+                log(f"nasdaq {s}: stale tail {nasdaq_max} vs {to.isoformat()} "
+                    f"-> yahoo filled {added} dates (now {max(series)})")
+            else:
+                log(f"nasdaq {s}: stale tail {nasdaq_max} vs {to.isoformat()}, "
+                    f"yahoo had nothing newer")
         if series:
             out[s] = series
         else:
@@ -2182,6 +2212,15 @@ def selftest() -> int:
                                {}, infl=None, supply=None)
         check("report states the total-return convention",
               "total return" in md_tr and "price-only" in md_tr)
+
+        # 2026-12-26 daily-verify: Nasdaq returned rows, so empty-table Yahoo never
+        # ran, QQQ stuck at 12-18 / AI at 12-15, guard blocked lag>3 vs BTC 12-25.
+        check("stale tail: four+ days behind is stale",
+              history_tail_stale({"2026-12-18": 1.0}, dt.date(2026, 12, 26)))
+        check("stale tail: Christmas-eve close on Boxing Day is not stale",
+              not history_tail_stale({"2026-12-24": 1.0}, dt.date(2026, 12, 26)))
+        check("stale tail: empty series is stale",
+              history_tail_stale({}, dt.date(2026, 12, 26)))
     finally:
         set_today(t_saved)
         globals()["send"] = real_send
