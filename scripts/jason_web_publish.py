@@ -242,7 +242,7 @@ def _tail_repair(snap: dict, btc_series: dict, t: dt.date, tries: int = 2) -> in
             if "yahoo" in h:
                 jm.HOST_DOWN_UNTIL.pop(h, None)
                 jm.HOST_FAILS[h] = 0
-        y = jm.yahoo_closes(syms, rng="1mo")
+        y = jm.yahoo_spark_closes(syms, rng="1mo")
         for s, ser in (y or {}).items():
             cur = series.setdefault(s, {})
             for d, px in ser.items():
