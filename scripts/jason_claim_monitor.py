@@ -315,7 +315,11 @@ def http(url: str, timeout: int = 25, tries: int = 3, delay: int = 4,
         return txt
     except Exception:                     # noqa: BLE001
         pass
-    _note_host_failure(host)
+    # 429 is throttle, not a dead host. Tripping the breaker on the first Yahoo
+    # 429 (CI 2026-12-27) skipped the other 11 symbols and left the equity tail
+    # at the last published cache.
+    if not (isinstance(last, urllib.error.HTTPError) and getattr(last, "code", None) == 429):
+        _note_host_failure(host)
     raise last
 
 
@@ -551,11 +555,26 @@ def nasdaq_realtime(sym: str) -> dict:
         return {}
 
 
+def history_tail_stale(series: dict, to: dt.date, floor: int = 3) -> bool:
+    """True when the last close is more than `floor` calendar days before `to`.
+
+    Same floor as the publish guard: a weekend or one holiday is normal; four
+    calendar days means the Nasdaq table stopped while sessions still happened
+    (2026-12-26: QQQ stuck at 12-18, AI at 12-15, while Yahoo had through 12-24).
+    An empty series is stale so the Yahoo fill still runs.
+    """
+    if not series:
+        return True
+    return (to - dt.date.fromisoformat(max(series))).days > floor
+
+
 def nasdaq_closes(syms: list, frm: dt.date, to: dt.date) -> dict:
     """{sym: {iso_date: close}} from the Nasdaq historical API.
 
     If a symbol's historical feed fails (vendor error -> data:null), fall back to
-    the real-time quote so the return calc is not silently dropped."""
+    the real-time quote so the return calc is not silently dropped. A *stale*
+    table (rows come back, but the last date is days behind) is the same class
+    of failure: Yahoo history is merged so newer sessions are not dropped."""
     out = {}
     for s in syms:
         cls = NASDAQ_CLASS.get(s, "stocks")
@@ -588,15 +607,6 @@ def nasdaq_closes(syms: list, frm: dt.date, to: dt.date) -> dict:
                     # stop walking the ladder and let the Yahoo/quote fallback below run.
                     break
                 time.sleep(3)
-        if not series:
-            # History beats a quote: a real-time last price is a single point, which blanks the
-            # whole chart line (the composite needs every basket name on a date). Try Yahoo
-            # history for this one symbol before settling for the quote.
-            rng = "1y" if (to - frm).days > 90 else "3mo"
-            series = (yahoo_closes([s], rng=rng) or {}).get(s) or {}
-            if series:
-                log(f"nasdaq {s}: historical empty -> yahoo history fallback "
-                    f"({len(series)} points)")
         if series:
             out[s] = series
         else:
@@ -606,11 +616,59 @@ def nasdaq_closes(syms: list, frm: dt.date, to: dt.date) -> dict:
                 log(f"nasdaq {s}: historical empty -> realtime fallback "
                     f"{list(rt.items())[0]}")
         time.sleep(1.2)
+    need = [s for s in syms if history_tail_stale(out.get(s) or {}, to)]
+    if need:
+        spark = yahoo_spark_closes(need, rng="1y" if (to - frm).days > 90 else "1mo")
+        for s, ser in spark.items():
+            cur = out.setdefault(s, {})
+            n0 = len(cur)
+            cur.update(ser)
+            if len(cur) > n0 or (not n0 and ser):
+                log(f"nasdaq {s}: yahoo spark filled {len(cur) - n0} dates "
+                    f"(tail now {max(cur) if cur else 'none'})")
     missing = [s for s in syms if not out.get(s)]
     if missing:
         # Loud on purpose: a silent empty series is how the QQQ and AI chart lines, and the whole
         # scoreboard, disappeared from the published page with no error anywhere (2026-11-11).
         log(f"nasdaq_closes: NO DATA for {', '.join(missing)}")
+    return out
+
+
+def yahoo_spark_closes(syms: list, rng: str = "1mo") -> dict:
+    """One Yahoo spark request for many symbols: {sym: {iso_date: close}}.
+
+    Per-symbol chart calls 429 from GitHub Actions after the first ticker
+    (measured 2026-12-27). Spark returns the same daily closes in one round-trip.
+    """
+    if not syms:
+        return {}
+    out = {}
+    joined = ",".join(syms)
+    for host in ("query1", "query2"):
+        try:
+            txt = http(f"https://{host}.finance.yahoo.com/v7/finance/spark"
+                       f"?symbols={joined}&range={rng}&interval=1d", tries=2)
+            rows = json.loads(txt).get("spark", {}).get("result") or []
+            for item in rows:
+                s = item.get("symbol")
+                resp = (item.get("response") or [{}])[0]
+                ts = resp.get("timestamp") or []
+                q = ((resp.get("indicators") or {}).get("quote") or [{}])[0]
+                cl = q.get("close") or []
+                series = {iso(ts[i]): float(cl[i])
+                          for i in range(min(len(ts), len(cl)))
+                          if i < len(cl) and cl[i] is not None}
+                if s and series:
+                    out[s] = series
+            if out:
+                log(f"yahoo spark {host}: {len(out)}/{len(syms)} symbols")
+                return out
+            log(f"yahoo spark {host}: no closes")
+        except Exception as e:            # noqa: BLE001
+            log(f"yahoo spark {host} failed: {repr(e)[:120]}")
+            if not isinstance(e, HostCircuitOpen):
+                time.sleep(2)
+    log(f"yahoo spark: NO DATA for {', '.join(syms)}")
     return out
 
 
@@ -2182,6 +2240,16 @@ def selftest() -> int:
                                {}, infl=None, supply=None)
         check("report states the total-return convention",
               "total return" in md_tr and "price-only" in md_tr)
+
+        # 2026-12-26 daily-verify: Nasdaq returned rows, so empty-table Yahoo never
+        # ran, QQQ stuck at 12-18 / AI at 12-15, guard blocked lag>3 vs BTC 12-25.
+        check("stale tail: four+ days behind is stale",
+              history_tail_stale({"2026-12-18": 1.0}, dt.date(2026, 12, 26)))
+        check("stale tail: Christmas-eve close on Boxing Day is not stale",
+              not history_tail_stale({"2026-12-24": 1.0}, dt.date(2026, 12, 26)))
+        check("stale tail: empty series is stale",
+              history_tail_stale({}, dt.date(2026, 12, 26)))
+        check("iso seconds not millis", iso(1766534400).startswith("2025-12-2"))
     finally:
         set_today(t_saved)
         globals()["send"] = real_send

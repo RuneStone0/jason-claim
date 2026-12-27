@@ -232,6 +232,28 @@ def _tail_repair(snap: dict, btc_series: dict, t: dt.date, tries: int = 2) -> in
             break
         if attempt < tries:
             time.sleep(20)
+    # Nasdaq can return a *stale but non-empty* table (2026-12-26: QQQ stopped at
+    # 12-18). nasdaq_closes now merges Yahoo, but a host breaker from the snapshot
+    # fetch can skip that fill. Clear the Yahoo circuits and merge once more.
+    still = jm.history_tail_stale(series.get(jm.QQQ) or {}, t) or any(
+        jm.history_tail_stale(series.get(s) or {}, t) for s in jm.AI_BASKET)
+    if still:
+        for h in list(jm.HOST_DOWN_UNTIL):
+            if "yahoo" in h:
+                jm.HOST_DOWN_UNTIL.pop(h, None)
+                jm.HOST_FAILS[h] = 0
+        y = jm.yahoo_spark_closes(syms, rng="1mo")
+        for s, ser in (y or {}).items():
+            cur = series.setdefault(s, {})
+            for d, px in ser.items():
+                if d >= jm.TWEET_DATE and d not in cur:
+                    cur[d] = px
+                    added += 1
+        if added:
+            snap["equities"] = jm.equity_rets(series, snap.get("divs") or {}, [])
+            snap["ai_ret"], snap["ai_parts"] = jm.basket_ret(snap["equities"], jm.AI_BASKET)
+            print(f"publish: yahoo fill added {added} close points after stale Nasdaq tail",
+                  file=sys.stderr)
     return added
 
 
